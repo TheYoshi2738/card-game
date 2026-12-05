@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#171923" />
+    <meta name="description" content="Карточная игра для компании друзей" />
+    <title>Колода — игра для друзей</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="На главную"><span class="brand-mark">✦</span> КОЛОДА</a>
+        <button class="icon-button" id="settings-open" aria-label="Настройки" title="Настройки">⚙</button>
+      </header>
+
+      <main class="main">
+        <section class="game-panel">
+          <div class="eyebrow">ИГРА ДЛЯ КОМПАНИИ</div>
+          <h1>Время поговорить.</h1>
+          <p class="intro">Вытягивайте темы по одной. Повторы появятся только после сброса колоды.</p>
+
+          <div class="deck-controls">
+            <label class="select-label" for="category-select">КОЛОДА</label>
+            <select id="category-select" aria-label="Выбрать категорию"></select>
+          </div>
+
+          <article class="playing-card" id="playing-card" aria-live="polite">
+            <div class="card-topline"><span id="card-category">ГОТОВ К ИГРЕ</span><span class="card-spark">✦</span></div>
+            <div class="card-content" id="card-content">
+              <div class="card-placeholder">Нажми на кнопку,<br>чтобы вытянуть карту</div>
+            </div>
+            <div class="card-bottomline"><span>КОЛОДА</span><span id="card-number">—</span></div>
+          </article>
+
+          <div class="progress-row">
+            <span id="remaining-label">Карт осталось: 0</span>
+            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+            <span id="total-label">0</span>
+          </div>
+
+          <div class="actions">
+            <button class="button button-primary" id="draw-button">Вытянуть карту <span aria-hidden="true">↗</span></button>
+            <button class="button button-secondary" id="reset-button">↻ Сбросить</button>
+          </div>
+          <p class="hint" id="game-hint">Каждая карта выпадет только один раз за раунд.</p>
+        </section>
+
+        <section class="manage-teaser">
+          <div><span class="manage-icon">☷</span><div><strong>Твоя колода</strong><p>Меняй темы и создавай категории</p></div></div>
+          <button class="text-button" id="manage-open">Настроить <span>→</span></button>
+        </section>
+      </main>
+
+      <div class="modal-backdrop hidden" id="settings-modal">
+        <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <div class="modal-header">
+            <div><div class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settings-title">Настройки колоды</h2></div>
+            <button class="icon-button close-modal" aria-label="Закрыть">✕</button>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="cards" role="tab">Карточки</button>
+            <button class="tab" data-tab="categories" role="tab">Категории</button>
+            <button class="tab" data-tab="json" role="tab">JSON</button>
+          </div>
+
+          <div class="tab-panel" id="tab-cards">
+            <form id="card-form" class="editor-form">
+              <input type="hidden" id="card-id" />
+              <label>Текст карточки<textarea id="card-text" rows="3" maxlength="500" placeholder="Например: Какое приключение ты никогда не забудешь?" required></textarea></label>
+              <label>Категория<select id="card-category-select"></select></label>
+              <div class="form-actions"><button class="button button-primary" type="submit" id="card-save">Добавить карточку</button><button class="button button-quiet hidden" type="button" id="card-cancel">Отмена</button></div>
+            </form>
+            <div class="list-heading"><strong>Все карточки</strong><span id="cards-count">0</span></div>
+            <div id="cards-list" class="items-list"></div>
+          </div>
+
+          <div class="tab-panel hidden" id="tab-categories">
+            <form id="category-form" class="editor-form inline-form">
+              <label>Название категории<input id="category-name" maxlength="40" placeholder="Например: Путешествия" required /></label>
+              <button class="button button-primary" type="submit">Добавить</button>
+            </form>
+            <div class="list-heading"><strong>Категории</strong><span id="categories-count">0</span></div>
+            <div id="categories-list" class="items-list"></div>
+            <p class="small-note">Нельзя удалить последнюю категорию. Карточки удалённой категории переместятся в первую оставшуюся категорию.</p>
+          </div>
+
+          <div class="tab-panel hidden" id="tab-json">
+            <p class="json-help">Экспортируй колоду в JSON, чтобы сохранить резервную копию или перенести её на другое устройство. Импорт заменит текущую колоду.</p>
+            <div class="json-actions">
+              <button class="button button-secondary" id="export-json">↓ Скачать JSON</button>
+              <button class="button button-secondary" id="copy-json">Копировать JSON</button>
+            </div>
+            <label class="file-label">Импортировать файл JSON<input type="file" id="import-file" accept="application/json,.json" /></label>
+            <label>Или вставь JSON<textarea id="json-input" rows="9" spellcheck="false" placeholder='{"name":"Моя колода","categories":[...],"cards":[...]}'></textarea></label>
+            <button class="button button-primary full-width" id="import-json">Импортировать и заменить колоду</button>
+            <p class="small-note">Ожидаемый формат описан в README проекта. Перед импортом текущая колода автоматически не архивируется — при необходимости сначала сделай экспорт.</p>
+          </div>
+          <div class="modal-footer"><span id="save-status">Изменения сохраняются на этом устройстве</span><button class="button button-quiet close-modal">Готово</button></div>
+        </section>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
