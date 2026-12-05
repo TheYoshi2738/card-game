@@ -13,58 +13,86 @@
         <a class="brand" href="#" aria-label="На главную"><span class="brand-mark">✦</span> КОЛОДА</a>
         <button class="icon-button" id="settings-open" aria-label="Настройки" title="Настройки">⚙</button>
       </header>
-
       <main class="main">
         <section class="game-panel">
           <div class="eyebrow">ИГРА ДЛЯ КОМПАНИИ</div>
-          <h1>Время поговорить.</h1>
-          <p class="intro">Вытягивайте темы по одной. Повторы появятся только после сброса колоды.</p>
+          <h1 id="mode-title">Время поговорить.</h1>
+          <p class="intro" id="mode-intro">Вытягивайте темы по одной. Повторы появятся только после сброса колоды.</p>
 
-          <div class="deck-controls">
-            <label class="select-label" for="category-select">КОЛОДА</label>
-            <select id="category-select" aria-label="Выбрать категорию"></select>
+          <div class="mode-switch" role="tablist" aria-label="Режим игры">
+            <button class="mode-tab active" data-mode="classic" role="tab" aria-selected="true">Классика</button>
+            <button class="mode-tab" data-mode="spy" role="tab" aria-selected="false">Шпион</button>
           </div>
 
-          <article class="playing-card" id="playing-card" aria-live="polite">
-            <div class="card-topline"><span id="card-category">ГОТОВ К ИГРЕ</span><span class="card-spark">✦</span></div>
-            <div class="card-content" id="card-content">
-              <div class="card-placeholder">Нажми на кнопку,<br>чтобы вытянуть карту</div>
+          <!-- Классический режим -->
+          <div id="mode-classic">
+            <div class="deck-controls">
+              <label class="select-label" for="category-select">КОЛОДА</label>
+              <select id="category-select" aria-label="Выбрать категорию"></select>
             </div>
-            <div class="card-bottomline"><span>КОЛОДА</span><span id="card-number">—</span></div>
-          </article>
-
-          <div class="progress-row">
-            <span id="remaining-label">Карт осталось: 0</span>
-            <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-            <span id="total-label">0</span>
+            <article class="playing-card" id="playing-card" aria-live="polite">
+              <div class="card-topline"><span id="card-category">ГОТОВ К ИГРЕ</span><span class="card-spark">✦</span></div>
+              <div class="card-content" id="card-content">
+                <div class="card-placeholder">Нажми на кнопку,<br>чтобы вытянуть карту</div>
+              </div>
+              <div class="card-bottomline"><span>КОЛОДА</span><span id="card-number">—</span></div>
+            </article>
+            <div class="progress-row">
+              <span id="remaining-label">Карт осталось: 0</span>
+              <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+              <span id="total-label">0</span>
+            </div>
+            <div class="actions">
+              <button class="button button-primary" id="draw-button">Вытянуть карту <span aria-hidden="true">↗</span></button>
+              <button class="button button-secondary" id="reset-button">↻ Сбросить</button>
+            </div>
+            <p class="hint" id="game-hint">Каждая карта выпадет только один раз за раунд.</p>
           </div>
 
-          <div class="actions">
-            <button class="button button-primary" id="draw-button">Вытянуть карту <span aria-hidden="true">↗</span></button>
-            <button class="button button-secondary" id="reset-button">↻ Сбросить</button>
+          <!-- Режим «Шпион» -->
+          <div id="mode-spy" class="hidden">
+            <div class="spy-setup" id="spy-setup">
+              <span class="select-label">ИГРОКОВ</span>
+              <div class="stepper">
+                <button class="stepper-button" id="spy-minus" type="button" aria-label="Меньше игроков">−</button>
+                <output id="spy-players" aria-live="polite">4</output>
+                <button class="stepper-button" id="spy-plus" type="button" aria-label="Больше игроков">+</button>
+              </div>
+            </div>
+            <article class="playing-card spy-card is-back" id="spy-card" aria-live="polite">
+              <div class="card-topline"><span id="spy-card-top"></span><span class="card-spark" id="spy-card-spark">✦</span></div>
+              <div class="card-content" id="spy-card-content"></div>
+              <div class="card-bottomline"><span id="spy-card-bottom-left"></span><span id="spy-card-bottom-right"></span></div>
+            </article>
+            <div class="progress-row">
+              <span id="spy-player-label"></span>
+              <div class="progress-track"><div class="progress-fill" id="spy-progress-fill"></div></div>
+              <span id="spy-right-label"></span>
+            </div>
+            <div class="actions">
+              <button class="button button-primary" id="spy-primary" type="button"></button>
+              <button class="button button-secondary" id="spy-secondary" type="button"></button>
+            </div>
+            <p class="hint" id="spy-hint"></p>
+            <button class="text-button spy-extra hidden" id="spy-extra" type="button"></button>
           </div>
-          <p class="hint" id="game-hint">Каждая карта выпадет только один раз за раунд.</p>
         </section>
-
         <section class="manage-teaser">
           <div><span class="manage-icon">☷</span><div><strong>Твоя колода</strong><p>Меняй темы и создавай категории</p></div></div>
           <button class="text-button" id="manage-open">Настроить <span>→</span></button>
         </section>
       </main>
-
       <div class="modal-backdrop hidden" id="settings-modal">
         <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <div class="modal-header">
             <div><div class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2 id="settings-title">Настройки колоды</h2></div>
             <button class="icon-button close-modal" aria-label="Закрыть">✕</button>
           </div>
-
           <div class="tabs" role="tablist">
             <button class="tab active" data-tab="cards" role="tab">Карточки</button>
             <button class="tab" data-tab="categories" role="tab">Категории</button>
             <button class="tab" data-tab="json" role="tab">JSON</button>
           </div>
-
           <div class="tab-panel" id="tab-cards">
             <form id="card-form" class="editor-form">
               <input type="hidden" id="card-id" />
@@ -75,7 +103,6 @@
             <div class="list-heading"><strong>Все карточки</strong><span id="cards-count">0</span></div>
             <div id="cards-list" class="items-list"></div>
           </div>
-
           <div class="tab-panel hidden" id="tab-categories">
             <form id="category-form" class="editor-form inline-form">
               <label>Название категории<input id="category-name" maxlength="40" placeholder="Например: Путешествия" required /></label>
@@ -83,9 +110,8 @@
             </form>
             <div class="list-heading"><strong>Категории</strong><span id="categories-count">0</span></div>
             <div id="categories-list" class="items-list"></div>
-            <p class="small-note">Нельзя удалить последнюю категорию. Карточки удалённой категории переместятся в первую оставшуюся категорию.</p>
+            <p class="small-note">Нельзя удалить последнюю категорию. Вместе с категорией удаляются все её карточки.</p>
           </div>
-
           <div class="tab-panel hidden" id="tab-json">
             <p class="json-help">Экспортируй колоду в JSON, чтобы сохранить резервную копию или перенести её на другое устройство. Импорт заменит текущую колоду.</p>
             <div class="json-actions">
