@@ -1,16 +1,14 @@
 import './style.css';
 const STORAGE_KEY = 'card-game-state-v1';
 const PROGRESS_KEY = 'card-game-progress-v1';
-
 // [Шпион] Настройки режима.
 const SPY_KEYWORD = 'ШПИОН';          // Ключевое слово, которое видит шпион
 const SPY_MIN_PLAYERS = 3;
 const SPY_MAX_PLAYERS = 20;
 const SPY_DEFAULT_PLAYERS = 4;
-const SPY_REVEAL_LOCK_MS = 500;       // Защита от двойного тапа «Показать» → «Передать»
+const SPY_REVEAL_LOCK_MS = 500;       // Защита от двойного тапа по кнопке, появившейся на месте нажатой
 const SPY_KEY = 'card-game-spy-v1';
 const MODE_KEY = 'card-game-mode-v1';
-
 const defaultState = {
   name: 'Колода для друзей',
   categories: [
@@ -36,14 +34,12 @@ let currentCardId = null;
 let playedCardIds = new Set();
 let editingCardId = null;
 let toastTimer;
-
 // [Шпион] Состояние режима.
 let mode = 'classic';
 let spy = null;                 // инициализируется в конце файла
 let spyAdvanceLocked = false;
 let spyLockTimer;
 const spyActions = { primary: null, secondary: null, extra: null };
-
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -228,7 +224,6 @@ function renderGame() {
       ? 'Все карты показаны. Сбрось колоду, чтобы начать новый раунд.'
       : 'Каждая карта выпадет только один раз за раунд.';
 }
-
 // =====================================================================
 // [Шпион] Состояние, сохранение, логика
 // =====================================================================
@@ -255,7 +250,8 @@ function normalizeDeal(d) {
     spyIndex,
     playerIndex,
     viewed: Boolean(d.viewed),
-    revealed: false // После перезагрузки карта всегда скрыта.
+    revealed: false,       // После перезагрузки карта всегда скрыта.
+    questionShown: false   // [Шпион] И вопрос тоже.
   };
 }
 function loadSpy() {
@@ -321,23 +317,28 @@ function startSpyDeal() {
     spyIndex: Math.floor(Math.random() * spy.players),
     playerIndex: 0,
     viewed: false,
-    revealed: false
+    revealed: false,
+    questionShown: false             // [Шпион]
   };
   spy.phase = 'dealing';
   saveSpy();
   renderSpy(true);
 }
-function revealSpyCard() {
-  const deal = spy.deal;
-  if (spy.phase !== 'dealing' || !deal) return;
-  deal.revealed = true;
-  deal.viewed = true;
+// [Шпион] Короткая блокировка кнопки, которая появляется на месте только что нажатой.
+function lockSpyAdvance() {
   spyAdvanceLocked = true;
   clearTimeout(spyLockTimer);
   spyLockTimer = window.setTimeout(() => {
     spyAdvanceLocked = false;
     renderSpy();
   }, SPY_REVEAL_LOCK_MS);
+}
+function revealSpyCard() {
+  const deal = spy.deal;
+  if (spy.phase !== 'dealing' || !deal) return;
+  deal.revealed = true;
+  deal.viewed = true;
+  lockSpyAdvance();
   saveSpy();
   renderSpy(true);
 }
@@ -361,7 +362,17 @@ function startSpyRound() {
   const deal = spy.deal;
   if (!deal || !deal.viewed || spyAdvanceLocked) return;
   deal.revealed = false;
+  deal.questionShown = false; // [Шпион] Вопрос скрыт в начале раунда.
   spy.phase = 'round';
+  lockSpyAdvance();           // [Шпион] Защита от двойного тапа «Начать раунд» → «Новая раздача».
+  saveSpy();
+  renderSpy(true);
+}
+// [Шпион] Показать / скрыть карточку, которую видели все, кроме шпиона.
+function toggleSpyQuestion() {
+  const deal = spy.deal;
+  if (spy.phase !== 'round' || !deal) return;
+  deal.questionShown = !deal.questionShown;
   saveSpy();
   renderSpy(true);
 }
@@ -398,7 +409,6 @@ function refreshSpyAfterDeckChange() {
   saveSpy();
   renderSpy();
 }
-
 // [Шпион] Отрисовка.
 function applySpyButton(slot, config) {
   const el = $(`#spy-${slot}`);
@@ -420,7 +430,6 @@ function renderSpy(animate = false) {
   const total = state.cards.length;
   const used = usedSpyCardCount();
   const remaining = total - used;
-
   const view = {
     face: false, blank: false,
     top: '', main: '', mainClass: 'spy-main', sub: '',
@@ -429,7 +438,6 @@ function renderSpy(animate = false) {
     primary: null, secondary: null, extra: null,
     hint: ''
   };
-
   if (spy.phase === 'dealing' && deal) {
     const k = deal.playerIndex + 1;
     const isLast = k === deal.players;
@@ -438,12 +446,10 @@ function renderSpy(animate = false) {
       ? { text: 'Начать раунд', arrow: true, action: startSpyRound }
       : { text: `Передать игроку ${k + 1}`, arrow: true, action: passSpyCard };
     advance.disabled = spyAdvanceLocked;
-
     view.label = `Игрок ${k} из ${deal.players}`;
     view.fill = ((deal.playerIndex + (deal.viewed ? 1 : 0)) / deal.players) * 100;
     view.right = String(deal.players);
     view.extra = { text: 'Отменить раздачу', action: cancelSpyDeal };
-
     if (deal.revealed) {
       // Лицевая сторона: текст карточки или ключевое слово.
       view.face = true;
@@ -490,16 +496,36 @@ function renderSpy(animate = false) {
         : `Устройство у игрока ${k}. Смотри карту так, чтобы никто не видел.`;
     }
   } else if (spy.phase === 'round' && deal) {
-    view.top = 'РАУНД';
-    view.main = 'Раунд идёт';
-    view.sub = `Тема: ${deal.categoryName}`;
-    view.bottomRight = `${deal.players} ${plural(deal.players, 'ИГРОК', 'ИГРОКА', 'ИГРОКОВ')}`;
+    const playersText = `${deal.players} ${plural(deal.players, 'ИГРОК', 'ИГРОКА', 'ИГРОКОВ')}`;
     view.label = 'Все посмотрели карту';
     view.fill = 100;
     view.right = String(deal.players);
-    view.primary = { text: 'Новая раздача', arrow: true, action: startSpyDeal, disabled: total === 0 };
-    view.secondary = { text: 'Изменить игроков', action: goToSpySetup };
-    view.hint = 'Обсуждайте и ищите шпиона.';
+    // [Шпион] «Новая раздача» активна всегда (кроме короткой защиты от двойного тапа).
+    view.primary = {
+      text: 'Новая раздача',
+      arrow: true,
+      action: startSpyDeal,
+      disabled: total === 0 || spyAdvanceLocked
+    };
+    view.extra = { text: 'Изменить игроков', action: goToSpySetup };
+    if (deal.questionShown) {
+      // Лицевая сторона: вопрос, который видели нешпионы.
+      view.face = true;
+      view.top = deal.categoryName;
+      view.main = deal.text;
+      view.mainClass = 'spy-text';
+      view.bottomLeft = 'ВОПРОС РАУНДА';
+      view.bottomRight = playersText;
+      view.secondary = { text: 'Скрыть вопрос', action: toggleSpyQuestion };
+      view.hint = 'Эту карточку видели все, кроме шпиона.';
+    } else {
+      view.top = 'РАУНД';
+      view.main = 'Раунд идёт';
+      view.sub = `Тема: ${deal.categoryName}`;
+      view.bottomRight = playersText;
+      view.secondary = { text: 'Показать вопрос', action: toggleSpyQuestion };
+      view.hint = 'Обсуждайте и ищите шпиона. Когда закончите — покажите вопрос.';
+    }
   } else {
     // Настройка перед раздачей.
     view.top = 'НОВАЯ РАЗДАЧА';
@@ -514,18 +540,15 @@ function renderSpy(animate = false) {
       ? 'Добавь карточки в настройках, чтобы начать игру.'
       : `Один случайный игрок увидит «${SPY_KEYWORD}» вместо карточки. Карточки не повторяются до сброса.`;
   }
-
   // Применяем к DOM.
   $('#spy-setup').classList.toggle('hidden', spy.phase !== 'setup');
   $('#spy-players').textContent = String(spy.players);
   $('#spy-minus').disabled = spy.players <= SPY_MIN_PLAYERS;
   $('#spy-plus').disabled = spy.players >= SPY_MAX_PLAYERS;
-
   cardEl.classList.toggle('is-back', !view.face);
   cardEl.classList.toggle('is-blank', view.blank);
   $('#spy-card-top').textContent = view.top;
   $('#spy-card-spark').classList.toggle('hidden', view.blank);
-
   // Текст карточки попадает в DOM только когда карта открыта.
   const content = $('#spy-card-content');
   content.replaceChildren();
@@ -541,25 +564,21 @@ function renderSpy(animate = false) {
     sub.textContent = view.sub;
     content.append(sub);
   }
-
   $('#spy-card-bottom-left').textContent = view.bottomLeft;
   $('#spy-card-bottom-right').textContent = view.bottomRight;
   $('#spy-player-label').textContent = view.label;
   $('#spy-progress-fill').style.width = `${view.fill}%`;
   $('#spy-right-label').textContent = view.right;
-
   applySpyButton('primary', view.primary);
   applySpyButton('secondary', view.secondary);
   applySpyButton('extra', view.extra);
   $('#spy-hint').textContent = view.hint;
-
   if (animate) {
     cardEl.classList.remove('is-flipping');
     void cardEl.offsetWidth; // Перезапуск CSS-анимации.
     cardEl.classList.add('is-flipping');
   }
 }
-
 // [Шпион] Переключение режимов.
 const MODE_TEXT = {
   classic: {
@@ -601,7 +620,6 @@ function setMode(next) {
     // Не критично.
   }
 }
-
 // =====================================================================
 // Редактор
 // =====================================================================
@@ -809,7 +827,6 @@ async function importDeck(raw) {
   $('#import-file').value = '';
   toast('Колода успешно импортирована');
 }
-
 // Игровые события.
 $('#draw-button').addEventListener('click', drawCard);
 $('#reset-button').addEventListener('click', () => resetPile(true));
@@ -817,7 +834,6 @@ $('#category-select').addEventListener('change', event => {
   selectedCategory = event.target.value;
   resetPile();
 });
-
 // [Шпион] События режима.
 document.querySelectorAll('.mode-tab').forEach(tab =>
   tab.addEventListener('click', () => setMode(tab.dataset.mode))
@@ -827,7 +843,6 @@ $('#spy-plus').addEventListener('click', () => changeSpyPlayers(1));
 $('#spy-primary').addEventListener('click', () => spyActions.primary?.());
 $('#spy-secondary').addEventListener('click', () => spyActions.secondary?.());
 $('#spy-extra').addEventListener('click', () => spyActions.extra?.());
-
 // Настройки.
 $('#settings-open').addEventListener('click', () => openSettings());
 $('#manage-open').addEventListener('click', () => openSettings());
@@ -919,7 +934,6 @@ $('#import-file').addEventListener('change', async event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') closeSettings();
 });
-
 // Инициализация.
 spy = loadSpy(); // [Шпион]
 if (restoreProgress()) {
